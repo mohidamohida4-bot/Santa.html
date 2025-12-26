@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Santa Aurora Flip 2025</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; touch-action: none; }
+        body { background: #02050a; font-family: 'Segoe UI', sans-serif; overflow: hidden; height: 100vh; display: flex; align-items: center; justify-content: center; }
+        canvas { background: #050b1a; display: block; width: 100vw; height: 100vh; box-shadow: inset 0 0 100px #1a3a5a; }
+        
+        #ui { position: absolute; top: 15px; width: 90%; display: flex; justify-content: space-between; color: #00f2ff; font-weight: bold; z-index: 50; font-size: 22px; pointer-events: none; text-shadow: 0 0 10px #00f2ff; }
+        #ach-alert { position: absolute; top: -60px; left: 50%; transform: translateX(-50%); background: #00f2ff; color: #000; padding: 10px 25px; border-radius: 30px; font-weight: bold; transition: 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 200; box-shadow: 0 0 20px #00f2ff; }
+        
+        #overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.9); display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; z-index: 100; text-align: center; }
+        .btn { background: #d42426; color: white; padding: 20px 60px; font-size: 26px; border: 2px solid #fff; border-radius: 15px; cursor: pointer; font-weight: bold; margin-top: 25px; box-shadow: 0 0 30px #d42426; text-transform: uppercase; letter-spacing: 2px; }
+    </style>
+</head>
+<body>
+
+    <div id="ach-alert">🏆 Achievement: Aurora Master!</div>
+
+    <div id="ui">
+        <span>Gifts: <span id="score">0</span></span>
+        <span>Rank: <span id="rank" style="color:#fff">Rookie</span></span>
+    </div>
+
+    <div id="overlay">
+        <h1 style="color: #00f2ff; font-size: 45px; text-shadow: 0 0 20px #00f2ff;">AURORA FLIP 🎅</h1>
+        <p style="margin-top: 15px; opacity: 0.8; letter-spacing: 1px;">Santa is missing in the neon caves.<br>Tap to flip gravity and survive.</p>
+        <button class="btn" onclick="start()">INITIATE SEARCH</button>
+    </div>
+
+    <canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d', { alpha: false });
+const scoreEl = document.getElementById('score');
+const rankEl = document.getElementById('rank');
+const achAlert = document.getElementById('ach-alert');
+
+const W = 800, H = 450;
+canvas.width = W; canvas.height = H;
+
+let active = false, score = 0, speed = 6, auroraHue = 200;
+let gravity = 1; 
+let santa = { x: 120, y: 340, targetY: 340 };
+let objects = [];
+let snow = Array.from({length: 40}, () => ({x: Math.random()*W, y: Math.random()*H, s: Math.random()*2+1}));
+
+function start() {
+    score = 0; speed = 6; objects = []; gravity = 1;
+    santa.y = 340; santa.targetY = 340;
+    active = true;
+    document.getElementById('overlay').style.display = 'none';
+    spawn();
+}
+
+window.addEventListener('pointerdown', (e) => {
+    if(!active) return;
+    gravity *= -1;
+    santa.targetY = (gravity === 1) ? 340 : 50;
+});
+
+function spawn() {
+    if(!active) return;
+    const isGift = Math.random() > 0.4;
+    objects.push({
+        x: W + 100,
+        y: Math.random() > 0.5 ? 345 : 55,
+        type: isGift ? 'gift' : 'spike',
+        icon: isGift ? '🌟' : (Math.random() > 0.5 ? '💀' : '🧊')
+    });
+    setTimeout(spawn, Math.max(450, 1400 - (score/2)));
+}
+
+function run() {
+    // 1. Dynamic Aurora Background
+    auroraHue = (auroraHue + 0.2) % 360;
+    ctx.fillStyle = `hsl(${auroraHue}, 30%, 5%)`;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Draw Aurora Glow
+    let grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, `hsla(${auroraHue}, 100%, 50%, 0.1)`);
+    grad.addColorStop(0.5, 'transparent');
+    grad.addColorStop(1, `hsla(${auroraHue + 40}, 100%, 50%, 0.1)`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 3. Snowfall
+    ctx.fillStyle = "white";
+    snow.forEach(p => {
+        p.x = (p.x - p.s + W) % W;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1, 0, Math.PI*2); ctx.fill();
+    });
+
+    if (active) {
+        score++;
+        scoreEl.innerText = (score/10)|0;
+
+        // Rank System
+        if(score > 2000) rankEl.innerText = "Legend";
+        else if(score > 1000) { 
+            rankEl.innerText = "Master";
+            if(achAlert.style.top !== '20px') {
+                achAlert.style.top = '20px';
+                setTimeout(()=> achAlert.style.top = '-60px', 3000);
+            }
+        }
+
+        // Smooth Physics
+        santa.y += (santa.targetY - santa.y) * 0.15;
+
+        // Draw Santa with Glow
+        ctx.shadowBlur = 15; ctx.shadowColor = "#00f2ff";
+        ctx.font = '55px Arial';
+        if(gravity === -1) {
+            ctx.save();
+            ctx.translate(santa.x+25, santa.y+25);
+            ctx.scale(1, -1);
+            ctx.fillText('🎅', -25, 25);
+            ctx.restore();
+        } else {
+            ctx.fillText('🎅', santa.x, (santa.y|0) + 45);
+        }
+        ctx.shadowBlur = 0;
+
+        // Draw Objects
+        for (let i = objects.length - 1; i >= 0; i--) {
+            let o = objects[i];
+            o.x -= speed;
+            ctx.font = '45px Arial';
+            ctx.fillText(o.icon, o.x|0, o.y + 35);
+
+            // Hit Detection
+            if (Math.abs(o.x - santa.x) < 40 && Math.abs(o.y - santa.y) < 40) {
+                if(o.type === 'spike') {
+                    active = false;
+                    document.getElementById('overlay').style.display = 'flex';
+                    document.querySelector('h1').innerText = "SYSTEM REBOOT";
+                    document.querySelector('p').innerText = `Search Distance: ${(score/10)|0}m`;
+                } else {
+                    score += 50; // Bonus for Stars
+                    objects.splice(i, 1);
+                }
+            }
+            if (o.x < -100) objects.splice(i, 1);
+        }
+        speed += 0.001;
+    }
+    requestAnimationFrame(run);
+}
+
+run();
+</script>
+</body>
+</html>
